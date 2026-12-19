@@ -43,7 +43,7 @@ func TestWatchdogStateMachineRecoveryAlertAndHysteresis(t *testing.T) {
 	cfgSlow := config.WatchdogConfig{
 		Enabled: true, AutoFallback: true, LossWarnPct: 10, LossCritPct: 80, RTTWarnMs: 150, FailThreshold: 1, RestartCooldown: 600,
 	}
-	t0 := now.Add(10 * time.Minute)
+	t0 := now.Add(12 * time.Minute)
 	_, act1, _, _ := wd.evaluateProbeSample(netops.PingResult{LossPct: 100, AvgRTT: 9999}, cfgSlow, t0)
 	_, act2, _, _ := wd.evaluateProbeSample(netops.PingResult{LossPct: 100, AvgRTT: 9999}, cfgSlow, t0.Add(620*time.Second))
 	if act1 != "restart" || act2 != "fallback" {
