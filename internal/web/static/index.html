@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ww-game-panel v3.6 | پنل مدیریت تانل گیمینگ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Login Overlay -->
+  <div id="login-view" class="login-wrap hidden">
+    <div class="login-card">
+      <div class="brand-badge">WW-GAME PANEL v3.6</div>
+      <h1>ورود به پنل تانل گیمینگ</h1>
+      <p class="muted">کنترل مرکزی تانل رمزنگاری‌شده ایران ⇄ خارج، وایرگارد و Split Tunneling</p>
+      <form id="login-form">
+        <label for="login-user">نام کاربری</label>
+        <input id="login-user" type="text" value="admin" autocomplete="username" required>
+        <label for="login-pass">رمز عبور</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required>
+        <button id="btn-login" type="submit" class="btn btn-primary full">ورود امن</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand-badge">WW-GAME v3.6</div>
+        <span class="sub">Encrypted Gaming Tunnel</span>
+      </div>
+      <nav class="nav">
+        <button type="button" class="nav-btn active" data-tab="dashboard">📊 داشبورد زنده</button>
+        <button type="button" class="nav-btn" data-tab="tunnel">🔗 نودها و تانل</button>
+        <button type="button" class="nav-btn" data-tab="peers">🎮 پلیرهای وایرگارد</button>
+        <button type="button" class="nav-btn" data-tab="ipset">🛡️ قفل گیم (ipset)</button>
+        <button type="button" class="nav-btn" data-tab="logs">📜 لاگ زنده دو سرور</button>
+        <button type="button" class="nav-btn" data-tab="settings">⚙️ نگهبان، API و بکاپ</button>
+      </nav>
+      <div class="sidebar-foot">
+        <button id="btn-logout" type="button" class="btn btn-ghost full">خروج از پنل</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab active">
+        <div class="tab-header">
+          <div>
+            <h2>داشبورد وضعیت زنده</h2>
+            <p class="muted">پایش لحظه‌ای پینگ، پکت‌لاس، سلامت نود خارج، دیسک و صف CAKE</p>
+          </div>
+          <div class="actions">
+            <button id="btn-refresh" type="button" class="btn btn-ghost">بروزرسانی</button>
+            <button id="btn-restart-tunnel" type="button" class="btn btn-warn">ریستارت دوطرفه تانل</button>
+            <button id="btn-stop-tunnel" type="button" class="btn btn-danger">توقف تانل</button>
+          </div>
+        </div>
+
+        <div id="health-warn-banner" class="alert-banner hidden"></div>
+
+        <div id="node-mismatch-banner" class="alert-banner hidden">
+          ⚠️ نود انتخاب‌شده (<strong id="mismatch-selected">—</strong>) با نودی که تانل زنده هم‌اکنون روی آن فعال است (<strong id="mismatch-deployed">—</strong>) متفاوت است. نمودار زیر مربوط به تانل زنده است؛ برای انتقال تانل، در تب «نودها و تانل» دکمه استقرار را بزنید.
+        </div>
+
+        <div class="stats-grid">
+          <div class="card stat">
+            <span class="stat-label">وضعیت تانل رمزنگاری‌شده</span>
+            <strong id="st-wd-state" class="stat-val">—</strong>
+            <small id="st-engine" class="muted">موتور: —</small>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">پینگ / پکت‌لاس داخل تانل</span>
+            <strong id="st-ping" class="stat-val ltr">—</strong>
+            <small id="st-loss" class="muted">Loss: —</small>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">نود خارج انتخاب‌شده</span>
+            <strong id="st-node" class="stat-val">—</strong>
+            <small id="st-node-ip" class="muted ltr">—</small>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">پلیرهای آنلاین / کل</span>
+            <strong id="st-peers" class="stat-val ltr">0 / 0</strong>
+            <small id="st-blocked" class="muted">قفل گیم: خاموش</small>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>نمودار زمانی پینگ (ms) و پکت‌لاس (%) تانل</h3>
+            <div class="chart-controls">
+              <div class="range-btns">
+                <button type="button" class="btn btn-sm btn-primary range-btn" data-range="30m">۳۰ دقیقه</button>
+                <button type="button" class="btn btn-sm btn-ghost range-btn" data-range="3h">۳ ساعت</button>
+                <button type="button" class="btn btn-sm btn-ghost range-btn" data-range="12h">۱۲ ساعت</button>
+                <button type="button" class="btn btn-sm btn-ghost range-btn" data-range="24h">۲۴ ساعت</button>
+              </div>
+              <div class="legend">
+                <span class="dot cyan"></span> پینگ (ms)
+                <span class="dot red"></span> پکت‌لاس (%)
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="metrics-canvas" height="240"></canvas>
+            <div id="chart-tooltip" class="chart-tooltip hidden ltr"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>وضعیت سرور ایران (Master)</h3>
+            <ul class="kv-list" id="iran-sys-list"></ul>
+          </div>
+          <div class="card">
+            <h3>وضعیت سرور خارج انتخاب‌شده (Node)</h3>
+            <ul class="kv-list" id="node-sys-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: NODES & TUNNEL -->
+      <section id="tab-tunnel" class="tab">
+        <div class="tab-header">
+          <div>
+            <h2>مدیریت نودهای خارج و استقرار تانل</h2>
+            <p class="muted">پشتیبانی چندنودی TLS 1.3 Pinning، سازگاری 1:1 Cloud NAT، رمزنگاری کامل PSK و Rollback خودکار</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>نودهای خارج ثبت‌شده</h3>
+          <div id="nodes-list" class="nodes-grid"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>۱. افزودن نود خارج با توکن</h3>
+            <p class="muted small">پس از اجرای <code>install.sh</code> در حالت Node روی سرور خارج، توکن <code>wwg2://...</code> را وارد کنید.</p>
+            <form id="pair-form">
+              <label for="node-name">نام نمایشی نود</label>
+              <input id="node-name" type="text" placeholder="Turkey-Istanbul-1" value="Turkey-Exit">
+              <label for="node-token">توکن جفت‌سازی نود (wwg2://...)</label>
+              <textarea id="node-token" rows="3" class="ltr" placeholder="wwg2://..." required></textarea>
+              <div class="row-btns">
+                <button id="btn-pair" type="submit" class="btn btn-primary">افزودن و احراز هویت TLS</button>
+                <button type="button" id="btn-probe" class="btn btn-ghost">تست دوطرفه مسیر و MTU</button>
+              </div>
+            </form>
+            <div id="probe-result" class="probe-box hidden"></div>
+          </div>
+
+          <div class="card">
+            <h3>۲. انتخاب موتور و استقرار همزمان (One-Click)</h3>
+            <form id="deploy-form">
+              <label for="dp-engine">موتور تانل</label>
+              <select id="dp-engine">
+                <option value="waterwall-ping">WaterWall Ping+RawSocket + رمزنگاری وایرگارد داخلی (wgtun0 + PSK)</option>
+                <option value="amneziawg">AmneziaWG Kernel — UDP مبهم‌سازی‌شده خالص (awg0 + PSK)</option>
+              </select>
+              <div class="form-grid">
+                <div>
+                  <label for="dp-iran-ip">آی‌پی عمومی سرور ایران</label>
+                  <input id="dp-iran-ip" type="text" class="ltr" placeholder="Auto-detected">
+                </div>
+                <div>
+                  <label for="dp-tun-mtu">MTU تانل بیرونی (حداقل WG+80)</label>
+                  <input id="dp-tun-mtu" type="number" value="1380" min="1280" max="1420" required>
+                </div>
+                <div>
+                  <label for="dp-wg-port">پورت وایرگارد پلیرها (UDP)</label>
+                  <input id="dp-wg-port" type="number" value="51820" min="1" max="65535" required>
+                </div>
+                <div>
+                  <label for="dp-wg-mtu">MTU پلیرها (wg0)</label>
+                  <input id="dp-wg-mtu" type="number" value="1280" min="1200" max="1340" required>
+                </div>
+              </div>
+              <div id="awg-port-wrap" class="hidden">
+                <label for="dp-awg-port">پورت UDP تانل AmneziaWG روی نود خارج</label>
+                <input id="dp-awg-port" type="number" value="41523" min="1" max="65535">
+              </div>
+              <button id="btn-deploy" type="submit" class="btn btn-primary full">استقرار خودکار روی هر دو سرور (ایران + نود انتخاب‌شده)</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: WIREGUARD PEERS -->
+      <section id="tab-peers" class="tab">
+        <div class="tab-header">
+          <div>
+            <h2>مدیریت پلیرهای وایرگارد (wg0 — ظرفیت +۱٬۰۰۰ پلیر)</h2>
+            <p class="muted">افزودن، تمدید، چرخش کلید، ریست حجم و قطع/وصل بدون قطعی کاربران آنلاین (wg syncconf)</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>ساخت اکانت پلیر جدید</h3>
+          <form id="peer-form">
+            <div class="inline-form">
+              <div>
+                <label for="peer-name">نام پلیر (انگلیسی، ۲ تا ۳۲ کاراکتر)</label>
+                <input id="peer-name" type="text" class="ltr" placeholder="player_01" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{1,31}" title="۲ تا ۳۲ کاراکتر انگلیسی (شروع با حرف یا عدد، فقط حروف انگلیسی، عدد، خط‌تیره و زیرخط)" required>
+              </div>
+              <div>
+                <label for="peer-limit">سقف حجم (GB - صفر=نامحدود)</label>
+                <input id="peer-limit" type="number" step="any" min="0" max="100000" value="0" required>
+              </div>
+              <div>
+                <label for="peer-days">اعتبار (روز - صفر=نامحدود)</label>
+                <input id="peer-days" type="number" min="0" max="3650" value="30" required>
+              </div>
+              <div>
+                <label for="peer-allowed">AllowedIPs دلخواه (اختیاری)</label>
+                <input id="peer-allowed" type="text" class="ltr" placeholder="0.0.0.0/0">
+              </div>
+            </div>
+            <div class="row-btns align-center">
+              <label class="checkbox inline-check">
+                <input id="peer-use-game" type="checkbox"> فقط رنج آی‌پی‌های گیم (Split)
+              </label>
+              <label class="checkbox inline-check" title="فقط برای تانل کامل (0.0.0.0/0) قابل استفاده است">
+                <input id="peer-block-v6" type="checkbox"> مسدودسازی نشت IPv6 (فقط تانل کامل)
+              </label>
+              <button id="btn-add-peer" type="submit" class="btn btn-primary">+ ساخت اکانت</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="filter-bar">
+            <input id="peer-search" type="text" placeholder="جستجوی پلیر بر اساس نام یا آی‌پی...">
+            <select id="peer-filter">
+              <option value="all">همه وضعیت‌ها</option>
+              <option value="online">فقط آنلاین</option>
+              <option value="offline">فقط آفلاین (فعال)</option>
+              <option value="disabled">فقط غیرفعال / منقضی</option>
+            </select>
+            <select id="peer-sort">
+              <option value="online">مرتب‌سازی: آنلاین‌ها اول</option>
+              <option value="usage">مرتب‌سازی: بیشترین مصرف</option>
+              <option value="expiry">مرتب‌سازی: نزدیک‌ترین انقضا</option>
+              <option value="name">مرتب‌سازی: حروف الفبا</option>
+            </select>
+            <span id="peer-match-count" class="muted small"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>پلیر</th>
+                  <th>آی‌پی</th>
+                  <th>وضعیت</th>
+                  <th>مصرف / سقف</th>
+                  <th>انقضا</th>
+                  <th>عملیات</th>
+                </tr>
+              </thead>
+              <tbody id="peers-tbody"></tbody>
+            </table>
+          </div>
+          <div id="peers-pager" class="pager hidden">
+            <button id="btn-page-prev" type="button" class="btn btn-ghost btn-sm">صفحه قبل</button>
+            <span id="page-info" class="muted small">صفحه ۱ از ۱</span>
+            <button id="btn-page-next" type="button" class="btn btn-ghost btn-sm">صفحه بعد</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: IPSET SPLIT TUNNELING -->
+      <section id="tab-ipset" class="tab">
+        <div class="tab-header">
+          <div>
+            <h2>قفل گیمینگ و Split Tunneling (ipset اتمیک)</h2>
+            <p class="muted">مسدودسازی دانلود و ترافیک غیرگیم با بارگذاری یک‌مرحله‌ای ipset restore و جایگزینی آنی</p>
+          </div>
+          <button id="btn-ipset-toggle" type="button" class="btn btn-primary">تغییر وضعیت قفل</button>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>افزودن رنج آی‌پی مجاز بازی (CIDR)</h3>
+            <form id="ipset-add-form">
+              <label for="ipset-input">یک یا چند رنج (در هر خط یکی یا با کاما)</label>
+              <textarea id="ipset-input" rows="4" class="ltr" placeholder="15.184.0.0/15&#10;52.94.0.0/16"></textarea>
+              <button id="btn-ipset-add" type="submit" class="btn btn-primary">افزودن به لیست مجاز</button>
+            </form>
+            <hr>
+            <h3>خروجی AllowedIPs برای کانفیگ پلیر</h3>
+            <textarea id="ipset-csv" rows="2" class="ltr" readonly></textarea>
+            <button id="btn-copy-csv" type="button" class="btn btn-ghost">کپی رشته AllowedIPs</button>
+          </div>
+
+          <div class="card">
+            <h3>اسکن زنده آی‌پی سرور بازی (conntrack)</h3>
+            <p class="muted small">یک پلیر تستی را وصل کرده و وارد مچ شوید؛ پنل رنج‌های <code>/24</code> مقصد را استخراج می‌کند.</p>
+            <form id="discover-form" class="form-grid">
+              <div>
+                <label for="disc-ip">آی‌پی وایرگارد پلیر تستی</label>
+                <input id="disc-ip" type="text" list="online-peers-datalist" class="ltr" placeholder="10.100.0.2" required>
+                <datalist id="online-peers-datalist"></datalist>
+              </div>
+              <div>
+                <label for="disc-sec">مدت اسکن (ثانیه)</label>
+                <input id="disc-sec" type="number" value="20" min="5" max="60" required>
+              </div>
+              <div class="full-span">
+                <label class="checkbox inline-check">
+                  <input id="disc-udp-only" type="checkbox" checked> فقط پکت‌های UDP (حذف نویز مرورگر و آپدیت‌های پس‌زمینه)
+                </label>
+              </div>
+              <div class="full-span">
+                <button type="submit" id="btn-discover" class="btn btn-warn full">شروع اسکن زنده ترافیک گیم</button>
+              </div>
+            </form>
+            <div id="discover-results" class="hidden">
+              <div id="discover-list" class="chip-list"></div>
+              <button id="btn-add-discovered" type="button" class="btn btn-primary">افزودن همه رنج‌های یافت‌شده</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>لیست رنج‌های مجاز فعلی (<span id="ipset-count">0</span>)</h3>
+          <div id="ipset-tags" class="chip-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: LIVE LOGS -->
+      <section id="tab-logs" class="tab">
+        <div class="tab-header">
+          <div>
+            <h2>لاگ زنده سرویس‌های ایران و نود خارج</h2>
+            <p class="muted">شامل لاگ WaterWall، تانل رمزنگاری‌شده wgtun0، AmneziaWG و WireGuard بدون نیاز به SSH</p>
+          </div>
+          <button id="btn-load-logs" type="button" class="btn btn-primary">بروزرسانی لاگ‌ها</button>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="log-head">
+              <h3>لاگ تانل سرور ایران (Outer + wgtun0)</h3>
+              <button type="button" class="btn btn-ghost btn-sm" data-copy-log="log-iran-tunnel">کپی</button>
+            </div>
+            <pre id="log-iran-tunnel" class="log-box ltr">—</pre>
+            <div class="log-head">
+              <h3>لاگ وایرگارد (wg0) و پنل ایران</h3>
+              <button type="button" class="btn btn-ghost btn-sm" data-copy-log="log-iran-panel">کپی</button>
+            </div>
+            <pre id="log-iran-panel" class="log-box ltr">—</pre>
+          </div>
+          <div class="card">
+            <div class="log-head">
+              <h3>لاگ تانل نود خارج (Outer + wgtun0)</h3>
+              <button type="button" class="btn btn-ghost btn-sm" data-copy-log="log-node-tunnel">کپی</button>
+            </div>
+            <pre id="log-node-tunnel" class="log-box ltr">—</pre>
+            <div class="log-head">
+              <h3>لاگ ایجنت نود خارج</h3>
+              <button type="button" class="btn btn-ghost btn-sm" data-copy-log="log-node-agent">کپی</button>
+            </div>
+            <pre id="log-node-agent" class="log-box ltr">—</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: SETTINGS, API & BACKUP -->
+      <section id="tab-settings" class="tab">
+        <div class="tab-header">
+          <div>
+            <h2>نگهبان هوشمند، هشدار تلگرام، REST API و بکاپ</h2>
+            <p class="muted">ترمیم دوطرفه، سوییچ خودکار به پلن B (Auto-Fallback) و بکاپ رمزنگاری‌شده AES-256-GCM</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>تنظیمات Watchdog و تلگرام</h3>
+            <form id="wd-form">
+              <label class="checkbox">
+                <input id="wd-enabled" type="checkbox"> فعال بودن نگهبان هوشمند (Watchdog)
+              </label>
+              <label class="checkbox">
+                <input id="wd-fallback" type="checkbox"> فعال‌سازی Auto-Fallback (سوییچ خودکار و تاییدشده بین WaterWall و AmneziaWG)
+              </label>
+              <div class="form-grid">
+                <div>
+                  <label for="wd-interval">فاصله چک (ثانیه)</label>
+                  <input id="wd-interval" type="number" value="15" min="5" required>
+                </div>
+                <div>
+                  <label for="wd-loss-warn">آستانه هشدار Loss (%)</label>
+                  <input id="wd-loss-warn" type="number" value="10" min="1" max="99" required>
+                </div>
+                <div>
+                  <label for="wd-loss-crit">آستانه بحرانی Loss (%)</label>
+                  <input id="wd-loss-crit" type="number" value="80" min="10" max="100" required>
+                </div>
+                <div>
+                  <label for="wd-rtt-warn">آستانه هشدار پینگ (ms)</label>
+                  <input id="wd-rtt-warn" type="number" value="150" min="10" required>
+                </div>
+                <div>
+                  <label for="wd-fails">تعداد خطای متوالی قبل ریستارت</label>
+                  <input id="wd-fails" type="number" value="3" min="1" required>
+                </div>
+                <div>
+                  <label for="wd-cooldown">فاصله استراحت ریستارت (ثانیه)</label>
+                  <input id="wd-cooldown" type="number" value="120" min="30" required>
+                </div>
+              </div>
+              <hr>
+              <label class="checkbox">
+                <input id="tg-enabled" type="checkbox"> فعال‌سازی هشدار ربات تلگرام (HTML ایمن)
+              </label>
+              <label class="checkbox">
+                <input id="tg-via-node" type="checkbox"> ارسال از طریق نود خارج (بدون فیلتر و بدون نیاز به پروکسی)
+              </label>
+              <label for="tg-label">برچسب سرور در پیام‌ها</label>
+              <input id="tg-label" type="text" class="ltr">
+              <label for="tg-token">توکن ربات تلگرام (<span id="tg-token-hint">تنظیم نشده</span>)</label>
+              <input id="tg-token" type="password" class="ltr" placeholder="برای تغییر، توکن جدید را وارد کنید">
+              <label class="checkbox">
+                <input id="tg-clear-token" type="checkbox"> حذف کامل توکن ذخیره‌شده
+              </label>
+              <label for="tg-chat">آیدی عددی چت/کانال (Chat ID)</label>
+              <input id="tg-chat" type="text" class="ltr" placeholder="123456789">
+              <label for="tg-base">آدرس API کمکی HTTPS (اختیاری - پورت ۴۴۳)</label>
+              <input id="tg-base" type="text" class="ltr" value="https://api.telegram.org">
+              <div class="row-btns">
+                <button id="btn-wd-save" type="submit" class="btn btn-primary">ذخیره تنظیمات</button>
+                <button type="button" id="btn-tg-test" class="btn btn-ghost">ارسال پیام تست</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>کلید REST API (محدودشده فقط به مدیریت پلیرها)</h3>
+            <p class="muted small">کلید <code>X-API-Key</code> فقط به اندپوینت‌های پلیرها و وضعیت حداقلی دسترسی دارد و پس از نمایش، بعد از ۲۰ ثانیه دوباره مخفی می‌شود.</p>
+            <input id="api-key-box" type="password" class="ltr" value="••••••••••••••••" readonly>
+            <div class="row-btns">
+              <button id="btn-reveal-apikey" type="button" class="btn btn-ghost">نمایش و کپی کلید API</button>
+              <button id="btn-rotate-apikey" type="button" class="btn btn-warn">تولید کلید جدید</button>
+            </div>
+            <hr>
+            <h3>پشتیبان‌گیری و بازیابی کامل (AES-256-GCM / SHA-256)</h3>
+            <p class="muted small">شامل دیتابیس پلیرها، نودها، رنج‌های گیم و کلید خصوصی سرور وایرگارد (<code>wg0</code>). در صورت وارد کردن رمز زیر (پشتیبانی کامل از فارسی و انگلیسی)، بکاپ با AES-256-GCM رمزنگاری می‌شود.</p>
+            <label for="backup-pass">رمز اختیاری رمزنگاری/رمزگشایی بکاپ (حداقل ۶ کاراکتر)</label>
+            <input id="backup-pass" type="password" placeholder="خالی = بکاپ JSON امضاشده با SHA-256">
+            <label class="checkbox">
+              <input id="restore-preserve-tunnel" type="checkbox"> هنگام بازیابی روی سرور ایران جدید، IP و تانل فعلی سرور حفظ شود (حالت مهاجرت)
+            </label>
+            <div class="row-btns">
+              <button id="btn-backup" type="button" class="btn btn-primary">دانلود فایل بکاپ (.json)</button>
+              <label id="restore-label" class="btn btn-ghost file-btn">
+                بازیابی از بکاپ
+                <input id="restore-file" type="file" accept=".json,application/json" class="hidden">
+              </label>
+            </div>
+            <hr>
+            <h3>تغییر رمز عبور ادمین</h3>
+            <form id="pass-form">
+              <label for="pass-cur">رمز عبور فعلی</label>
+              <input id="pass-cur" type="password" autocomplete="current-password" required>
+              <label for="pass-new">رمز عبور جدید (حداقل ۸ کاراکتر)</label>
+              <input id="pass-new" type="password" minlength="8" autocomplete="new-password" required>
+              <button id="btn-pass" type="submit" class="btn btn-primary">تغییر رمز و خروج از همه نشست‌ها</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- QR / Config Modal -->
+  <div id="modal-qr-wrap" class="modal hidden" data-close-backdrop="1">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">کانفیگ پلیر</h3>
+        <button type="button" class="btn btn-ghost modal-x" data-modal="modal-qr-wrap">✕</button>
+      </div>
+      <div id="modal-disabled-warn" class="alert-banner hidden">⚠️ این اکانت هم‌اکنون غیرفعال است و تا زمان فعال‌سازی به سرور متصل نمی‌شود.</div>
+      <div id="modal-qr" class="qr-box"></div>
+      <textarea id="modal-conf" rows="10" class="ltr" readonly></textarea>
+      <div class="row-btns">
+        <button id="modal-copy" type="button" class="btn btn-primary">کپی کانفیگ</button>
+        <button id="modal-dl" type="button" class="btn btn-ghost">دانلود فایل .conf</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Peer Edit / Renew Modal -->
+  <div id="modal-edit-peer" class="modal hidden" data-close-backdrop="1">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="edit-peer-title">تمدید و ویرایش پلیر</h3>
+        <button type="button" class="btn btn-ghost modal-x" data-modal="modal-edit-peer">✕</button>
+      </div>
+      <p id="ep-summary" class="muted small"></p>
+      <form id="edit-peer-form">
+        <input id="ep-id" type="hidden">
+        <div class="form-grid">
+          <div>
+            <label for="ep-limit">سقف حجم جدید (GB - صفر=نامحدود، خالی=بدون تغییر)</label>
+            <input id="ep-limit" type="number" step="any" min="0" max="100000" placeholder="خالی=بدون تغییر">
+          </div>
+          <div>
+            <label for="ep-extend">تمدید اعتبار (+روز از الان یا تاریخ فعلی)</label>
+            <input id="ep-extend" type="number" min="1" max="3650" placeholder="مثلاً 30 (خالی=بدون تغییر)">
+          </div>
+        </div>
+        <label class="checkbox">
+          <input id="ep-clear-expiry" type="checkbox"> تبدیل تاریخ انقضا به نامحدود (حذف محدودیت زمانی)
+        </label>
+        <label for="ep-allowed">AllowedIPs</label>
+        <input id="ep-allowed" type="text" class="ltr">
+        <label class="checkbox">
+          <input id="ep-reset" type="checkbox"> ریست کردن حجم مصرف‌شده به صفر
+        </label>
+        <label id="ep-enable-wrap" class="checkbox hidden">
+          <input id="ep-enable" type="checkbox"> فعال‌سازی مجدد اکانت (وصل کردن اکانت غیرفعال)
+        </label>
+        <label class="checkbox">
+          <input id="ep-use-game" type="checkbox"> جایگزینی AllowedIPs با رنج‌های فعلی لیست گیم (Split)
+        </label>
+        <label class="checkbox">
+          <input id="ep-block-v6" type="checkbox"> مسدودسازی نشت IPv6 (فقط تانل کامل 0.0.0.0/0)
+        </label>
+        <div class="row-btns">
+          <button id="btn-ep-save" type="submit" class="btn btn-primary">ذخیره و اعمال بدون قطعی</button>
+          <button id="btn-ep-rotate" type="button" class="btn btn-warn">چرخش کلید (ابطال کانفیگ قبلی)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
