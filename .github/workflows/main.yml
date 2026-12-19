@@ -1,0 +1,124 @@
+name: Test, Audit, Build & Release ww-game-panel
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v3.6.0)'
+        required: true
+        default: 'v3.6.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ww-game-panel-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate workflow_dispatch tag format
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if ! [[ "${INPUT_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9._-]+)?$ ]]; then
+            echo "Invalid release tag format: ${INPUT_TAG} (expected vX.Y.Z)"
+            exit 1
+          fi
+
+      - name: Setup Go 1.22.x
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+          cache: false
+
+      - name: Check Go formatting (gofmt advisory)
+        run: |
+          UNFMT=$(gofmt -l .)
+          if [ -n "$UNFMT" ]; then
+            echo "::warning::Files with gofmt formatting differences:"
+            echo "$UNFMT"
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit tests with race detector
+        run: go test -race -count=1 -v ./...
+
+      - name: Validate install.sh (bash -n & shellcheck)
+        run: |
+          bash -n install.sh
+          shellcheck -S warning install.sh
+
+      - name: Validate frontend JavaScript syntax (node --check)
+        run: node --check internal/web/static/app.js
+
+      - name: Build static Linux binaries (amd64 & arm64) & Smoke Test
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          VERSION="${REF_NAME}"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_TAG}"
+          fi
+          LDFLAGS="-s -w -X main.Version=${VERSION}"
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "${LDFLAGS}" -o dist/ww-game-panel-linux-amd64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "${LDFLAGS}" -o dist/ww-game-panel-linux-arm64 .
+
+          ./dist/ww-game-panel-linux-amd64 --version
+          file dist/ww-game-panel-linux-arm64 | grep -qi "aarch64\|arm64"
+
+          cd dist
+          sha256sum ww-game-panel-linux-amd64 ww-game-panel-linux-arm64 > checksums.txt
+          sha256sum -c checksums.txt
+
+      - name: Upload dist artifacts
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-binaries
+          path: dist/
+
+  release:
+    needs: test-and-build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download dist artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-binaries
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+          name: ww-game-panel ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/ww-game-panel-linux-amd64
+            dist/ww-game-panel-linux-arm64
+            dist/checksums.txt
